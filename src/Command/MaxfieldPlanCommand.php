@@ -36,6 +36,7 @@ class MaxfieldPlanCommand extends Command
             ->addOption('output-csv', null, InputOption::VALUE_NONE, 'Output machine-readable CSV files.')
             ->addOption('res-colors', 'r', InputOption::VALUE_NONE, 'Use Resistance color scheme (informational only).')
             ->addOption('skip-plots', null, InputOption::VALUE_NONE, 'Skip generating plots.')
+            ->addOption('skip-step-plots', null, InputOption::VALUE_NONE, 'Skip generating step-by-step plots and animated GIF.')
         ;
     }
 
@@ -52,6 +53,7 @@ class MaxfieldPlanCommand extends Command
         $outputCsv = (bool) $input->getOption('output-csv');
         $resColors = (bool) $input->getOption('res-colors');
         $skipPlots = (bool) $input->getOption('skip-plots');
+        $skipStepPlots = (bool) $input->getOption('skip-step-plots');
         $verbose = $output->isVerbose();
 
         if (!file_exists($filename)) {
@@ -70,6 +72,7 @@ class MaxfieldPlanCommand extends Command
                 outputCsv: $outputCsv,
                 resColors: $resColors,
                 skipPlots: $skipPlots,
+                skipStepPlots: $skipStepPlots,
                 verbose: $verbose,
             );
         } catch (\InvalidArgumentException $e) {

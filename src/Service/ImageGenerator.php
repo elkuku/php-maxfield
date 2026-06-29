@@ -44,7 +44,7 @@ class ImageGenerator
         return null;
     }
 
-    public function generateAll(Plan $plan, string $outdir, bool $resColors = false, bool $verbose = false): void
+    public function generateAll(Plan $plan, string $outdir, bool $resColors = false, bool $skipStepPlots = false, bool $verbose = false): void
     {
         if (!is_dir($outdir)) {
             mkdir($outdir, 0777, true);
@@ -70,10 +70,12 @@ class ImageGenerator
         $this->drawTitle($linkMapWithTitle, sprintf("Link Map: %d links and %d fields", $plan->graph->numLinks, $plan->graph->numFields));
         imagepng($linkMapWithTitle, $outdir . '/link_map.png');
 
-        if ($verbose) {
-            echo "Generating step-by-step plots.\n";
+        if (!$skipStepPlots) {
+            if ($verbose) {
+                echo "Generating step-by-step plots.\n";
+            }
+            $this->generateStepPlots($plan, $baseImage, $colorRgba, $outdir, $verbose);
         }
-        $this->generateStepPlots($plan, $baseImage, $colorRgba, $outdir, $verbose);
     }
 
     private function fetchBaseMap(Plan $plan): \GdImage

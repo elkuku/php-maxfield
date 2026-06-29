@@ -44,6 +44,7 @@ class MaxfieldPlanner
         bool $outputCsv = false,
         bool $resColors = false,
         bool $skipPlots = false,
+        bool $skipStepPlots = false,
         bool $verbose = false,
     ): Plan {
         $start = microtime(true);
@@ -99,7 +100,7 @@ class MaxfieldPlanner
         $this->results->generateAll($plan, $outdir, $outputCsv, $verbose);
 
         if (!$skipPlots) {
-            $this->imageGenerator->generateAll($plan, $outdir, $resColors, $verbose);
+            $this->imageGenerator->generateAll($plan, $outdir, $resColors, $skipStepPlots, $verbose);
         }
 
         if ($verbose) {
