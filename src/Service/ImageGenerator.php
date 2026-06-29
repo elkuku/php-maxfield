@@ -13,10 +13,36 @@ use Intervention\Gif\Builder as GifBuilder;
 class ImageGenerator
 {
     private const IMAGE_SIZE = 640;
-    private const FONT_PATH = '/usr/share/fonts/noto/NotoSans-Bold.ttf';
     private const AP_PER_PORTAL = 1750;
     private const AP_PER_LINK = 313;
     private const AP_PER_FIELD = 1250;
+
+    private const FONT_CANDIDATES = [
+        '/usr/share/fonts/noto/NotoSans-Bold.ttf',
+        '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',
+        '/usr/share/fonts/noto-sans/NotoSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/liberation/LiberationSans-Bold.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf',
+    ];
+
+    private ?string $fontPath = null;
+
+    private function getFontPath(): ?string
+    {
+        if ($this->fontPath !== null) {
+            return $this->fontPath;
+        }
+        foreach (self::FONT_CANDIDATES as $path) {
+            if (file_exists($path)) {
+                $this->fontPath = $path;
+                return $this->fontPath;
+            }
+        }
+        return null;
+    }
 
     public function generateAll(Plan $plan, string $outdir, bool $resColors = false, bool $verbose = false): void
     {
@@ -35,7 +61,6 @@ class ImageGenerator
         $portalMapWithTitle = $this->cloneImage($portalMap);
         $this->drawTitle($portalMapWithTitle, sprintf("Portal Map: %d", \count($plan->portals)));
         imagepng($portalMapWithTitle, $outdir . '/portal_map.png');
-        imagedestroy($portalMapWithTitle);
 
         if ($verbose) {
             echo "Generating link map.\n";
@@ -44,16 +69,11 @@ class ImageGenerator
         $linkMapWithTitle = $this->cloneImage($linkMap);
         $this->drawTitle($linkMapWithTitle, sprintf("Link Map: %d links and %d fields", $plan->graph->numLinks, $plan->graph->numFields));
         imagepng($linkMapWithTitle, $outdir . '/link_map.png');
-        imagedestroy($linkMapWithTitle);
 
         if ($verbose) {
             echo "Generating step-by-step plots.\n";
         }
         $this->generateStepPlots($plan, $baseImage, $colorRgba, $outdir, $verbose);
-
-        imagedestroy($baseImage);
-        imagedestroy($portalMap);
-        imagedestroy($linkMap);
     }
 
     private function fetchBaseMap(Plan $plan): \GdImage
@@ -95,7 +115,6 @@ class ImageGenerator
                     $tileImg = @imagecreatefromstring($tileContent);
                     if ($tileImg !== false) {
                         imagecopy($canvas, $tileImg, (int)($dx * 256), (int)($dy * 256), 0, 0, 256, 256);
-                        imagedestroy($tileImg);
                     }
                 }
             }
@@ -114,7 +133,6 @@ class ImageGenerator
         imagefill($result, 0, 0, $bgRes);
 
         imagecopy($result, $canvas, 0, 0, (int)$cropX, (int)$cropY, self::IMAGE_SIZE, self::IMAGE_SIZE);
-        imagedestroy($canvas);
 
         return $result;
     }
@@ -162,11 +180,15 @@ class ImageGenerator
 
     private function drawText(\GdImage $img, int $x, int $y, string $text, string $ha, string $va, bool $bg = false, int $fontSize = 10): void
     {
-        $bbox = imagettfbbox((float)$fontSize, 0, self::FONT_PATH, $text);
+        $font = $this->getFontPath();
+        if ($font === null) {
+            imagestring($img, 5, $x, $y, $text, imagecolorallocate($img, 0, 0, 0));
+            return;
+        }
+        $bbox = @imagettfbbox((float)$fontSize, 0, $font, $text);
         if ($bbox === false) {
-             // Fallback to imagestring if TTF fails for some reason
-             imagestring($img, 5, $x, $y, $text, imagecolorallocate($img, 0,0,0));
-             return;
+            imagestring($img, 5, $x, $y, $text, imagecolorallocate($img, 0, 0, 0));
+            return;
         }
 
         $w = abs($bbox[4] - $bbox[0]);
@@ -199,7 +221,7 @@ class ImageGenerator
         }
 
         $black = imagecolorallocate($img, 0, 0, 0);
-        imagettftext($img, (float)$fontSize, 0, $tx, $ty, $black, self::FONT_PATH, $text);
+        imagettftext($img, (float)$fontSize, 0, $tx, $ty, $black, $font, $text);
     }
 
     private function cloneImage(\GdImage $src): \GdImage
@@ -237,11 +259,16 @@ class ImageGenerator
 
     private function drawTitle(\GdImage $img, string $title): void
     {
-        $bg = imagecolorallocate($img, 255, 255, 255); 
+        $bg = imagecolorallocate($img, 255, 255, 255);
         $black = imagecolorallocate($img, 0, 0, 0);
-        
+
         imagefilledrectangle($img, 0, 0, self::IMAGE_SIZE, 25, $bg);
-        imagettftext($img, 14.0, 0, 10, 20, $black, self::FONT_PATH, $title);
+        $font = $this->getFontPath();
+        if ($font !== null) {
+            imagettftext($img, 14.0, 0, 10, 20, $black, $font, $title);
+        } else {
+            imagestring($img, 5, 10, 5, $title, $black);
+        }
     }
 
     private function drawLinksAndFields(Plan $plan, \GdImage $portalMap, array $colorRgba): \GdImage
@@ -334,7 +361,6 @@ class ImageGenerator
         $fname = $framesDir . sprintf('/frame_%05d.gif', $frame++);
         imagegif($img0, $fname);
         $framesFiles[] = $fname;
-        imagedestroy($img0);
 
         $arrivals = array_unique(array_map(fn($a) => $a->arrive, $plan->assignments));
         sort($arrivals);
@@ -369,8 +395,6 @@ class ImageGenerator
                 $this->drawAgents($movedMap, $plan, $agentsLastPos, $agentHa, $agentVa);
                 $this->saveFrame($movedMap, $arrival, $numLinks, $numFields, $numAp, $framesDir, $frame, $framesFiles);
             }
-            imagedestroy($movedMap);
-
             $linkMap = $this->cloneImage($currentRender);
             foreach ($myAss as $ass) {
                 $link = [$ass->location, $ass->link];
@@ -409,11 +433,7 @@ class ImageGenerator
 
             $this->drawAgents($linkMap, $plan, $agentsLastPos, $agentHa, $agentVa);
             $this->saveFrame($linkMap, $arrival, $numLinks, $numFields, $numAp, $framesDir, $frame, $framesFiles);
-            imagedestroy($linkMap);
         }
-        
-        imagedestroy($currentRender);
-        imagedestroy($basePortals);
         
         // Output GIF
         $gifFname = $outdir . '/plan_movie.gif';
