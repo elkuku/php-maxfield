@@ -2,7 +2,7 @@
 
 ## What Was Built
 
-A full Symfony Bundle (`elkuku/maxfield-bundle`) porting the Python [Ingress Maxfield v4.0](https://github.com/tvwenger/maxfield) tool to PHP 8.1+. The bundle generates linking and fielding strategy plans for Ingress operations.
+A full Symfony Bundle (`elkuku/maxfield-bundle`) porting the Python [Ingress Maxfield v4.0](https://github.com/tvwenger/maxfield) tool to PHP 8.4+. The bundle generates linking and fielding strategy plans for Ingress operations.
 
 ---
 
